@@ -1,0 +1,48 @@
+function labelNewEmails() {
+  // Labels we will apply
+  const labels = {
+    urgent: getOrCreateLabel_("AI/Urgent"),
+    reply: getOrCreateLabel_("AI/Reply"),
+    fyi: getOrCreateLabel_("AI/FYI"),
+    newsletters: getOrCreateLabel_("AI/Newsletters"),
+    receipts: getOrCreateLabel_("AI/Receipts"),
+  };
+
+  // Find unread emails in Inbox from the last 1 day
+  const threads = GmailApp.search('in:inbox is:unread newer_than:1d');
+
+  threads.forEach(thread => {
+    const msgs = thread.getMessages();
+    const lastMsg = msgs[msgs.length - 1];
+
+    const from = (lastMsg.getFrom() || "").toLowerCase();
+    const subject = (lastMsg.getSubject() || "").toLowerCase();
+    const body = (lastMsg.getPlainBody() || "").toLowerCase();
+
+    const text = subject + " " + body;
+
+    // Simple rules
+    const looksLikeNewsletter = text.includes("unsubscribe") || from.includes("noreply") || from.includes("no-reply");
+    const looksLikeReceipt = text.includes("receipt") || text.includes("invoice") || text.includes("order") || text.includes("payment") || text.includes("thank you for your purchase");
+    const looksUrgent = text.includes("urgent") || text.includes("asap") || text.includes("today") || text.includes("deadline") || text.includes("issue") || text.includes("please review");
+    const asksQuestion = text.includes("?") || text.includes("can you") || text.includes("could you") || text.includes("would you");
+
+    // Apply ONE best label
+    if (looksLikeReceipt) {
+      labels.receipts.addToThread(thread);
+    } else if (looksLikeNewsletter) {
+      labels.newsletters.addToThread(thread);
+    } else if (looksUrgent) {
+      labels.urgent.addToThread(thread);
+    } else if (asksQuestion) {
+      labels.reply.addToThread(thread);
+    } else {
+      labels.fyi.addToThread(thread);
+    }
+  });
+}
+
+// Helper: get label, or create it if missing
+function getOrCreateLabel_(name) {
+  return GmailApp.getUserLabelByName(name) || GmailApp.createLabel(name);
+}
